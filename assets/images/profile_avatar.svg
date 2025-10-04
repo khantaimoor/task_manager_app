@@ -1,0 +1,17 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background circle -->
+  <circle cx="60" cy="60" r="60" fill="#F0F9FF"/>
+  
+  <!-- Profile image background -->
+  <circle cx="60" cy="60" r="50" fill="#E0F2FE"/>
+  
+  <!-- Person silhouette -->
+  <circle cx="60" cy="45" r="18" fill="#0891B2"/>
+  <path d="M30 95C30 80 42 68 60 68C78 68 90 80 90 95" fill="#0891B2"/>
+  
+  <!-- Decorative elements -->
+  <circle cx="25" cy="25" r="3" fill="#4FD1C7" opacity="0.6"/>
+  <circle cx="95" cy="35" r="2" fill="#4FD1C7" opacity="0.4"/>
+  <circle cx="85" cy="85" r="2.5" fill="#4FD1C7" opacity="0.5"/>
+  <circle cx="35" cy="90" r="2" fill="#4FD1C7" opacity="0.3"/>
+</svg>
