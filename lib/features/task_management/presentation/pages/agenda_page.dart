@@ -24,6 +24,13 @@ class _AgendaPageState extends State<AgendaPage> {
   final ScrollController _dateScrollController = ScrollController();
   int _currentIndex = 0; // Agenda page index
   final PageController _pageController = PageController();
+  
+  // For editing tasks
+  Task? _editingTask;
+  TextEditingController _titleController = TextEditingController();
+  TextEditingController _descriptionController = TextEditingController();
+  String _selectedCategory = 'Work';
+  String _selectedPriority = 'High';
 
   // Dummy tasks for demonstration
   final List<Task> _dummyTasks = [
@@ -78,6 +85,8 @@ class _AgendaPageState extends State<AgendaPage> {
   void dispose() {
     _dateScrollController.dispose();
     _pageController.dispose();
+    _titleController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -390,7 +399,7 @@ class _AgendaPageState extends State<AgendaPage> {
 
   Widget _buildAddTaskContainer() {
     return Container(
-      width: 280, // Fixed width for horizontal scrolling
+      width: 260, // Reduced width to prevent overflow
       margin: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
       child: Material(
         elevation: 2,
@@ -495,7 +504,7 @@ class _AgendaPageState extends State<AgendaPage> {
     }
 
     return Container(
-      width: 280, // Fixed width for horizontal scrolling
+      width: 260, // Reduced width to prevent overflow
       margin: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
       child: Material(
         elevation: 2,
@@ -999,18 +1008,261 @@ class _AgendaPageState extends State<AgendaPage> {
   }
 
   void _editTask(Task task) {
-    Navigator.of(context)
-        .push(
-      MaterialPageRoute(
-        builder: (context) => CreateTaskPage(
-          selectedDate: _selectedDate,
-          existingTask: task,
-        ),
-      ),
-    )
-        .then((_) {
-      context.read<TaskBloc>().add(LoadTasks(_selectedDate));
-    });
+    // Set up the controllers with current task values
+    _editingTask = task;
+    _titleController.text = task.title;
+    _descriptionController.text = task.description;
+    _selectedCategory = task.category;
+    _selectedPriority = task.priority;
+
+    // Get screen size for responsive design
+    final screenSize = MediaQuery.of(context).size;
+    final isSmallScreen = screenSize.width < 360;
+    
+    // Use StatefulBuilder to properly update state within the dialog
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: Text(
+                'Edit Task',
+                style: GoogleFonts.poppins(
+                  fontSize: isSmallScreen ? 18 : 20,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Container(
+                  width: screenSize.width * 0.85,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Title field
+                      Text(
+                        'Title',
+                        style: GoogleFonts.poppins(
+                          fontSize: isSmallScreen ? 12 : 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _titleController,
+                        decoration: InputDecoration(
+                          hintText: 'Task title',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12, 
+                            vertical: isSmallScreen ? 8 : 12
+                          ),
+                        ),
+                        style: GoogleFonts.poppins(
+                          fontSize: isSmallScreen ? 14 : 16,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Description field
+                      Text(
+                        'Description',
+                        style: GoogleFonts.poppins(
+                          fontSize: isSmallScreen ? 12 : 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _descriptionController,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          hintText: 'Task description',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12, 
+                            vertical: isSmallScreen ? 8 : 12
+                          ),
+                        ),
+                        style: GoogleFonts.poppins(
+                          fontSize: isSmallScreen ? 14 : 16,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Category dropdown
+                      Text(
+                        'Category',
+                        style: GoogleFonts.poppins(
+                          fontSize: isSmallScreen ? 12 : 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _selectedCategory,
+                            isExpanded: true,
+                            icon: const Icon(Icons.arrow_drop_down),
+                            padding: EdgeInsets.symmetric(horizontal: 12),
+                            borderRadius: BorderRadius.circular(8),
+                            items: ['Work', 'Personal', 'Shopping', 'Health', 'Other']
+                                .map<DropdownMenuItem<String>>((String value) {
+                              return DropdownMenuItem<String>(
+                                value: value,
+                                child: Text(
+                                  value,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: isSmallScreen ? 14 : 16,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (String? newValue) {
+                              if (newValue != null) {
+                                setState(() {
+                                  _selectedCategory = newValue;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Priority dropdown
+                      Text(
+                        'Priority',
+                        style: GoogleFonts.poppins(
+                          fontSize: isSmallScreen ? 12 : 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _selectedPriority,
+                            isExpanded: true,
+                            icon: const Icon(Icons.arrow_drop_down),
+                            padding: EdgeInsets.symmetric(horizontal: 12),
+                            borderRadius: BorderRadius.circular(8),
+                            items: ['High', 'Medium', 'Low']
+                                .map<DropdownMenuItem<String>>((String value) {
+                              return DropdownMenuItem<String>(
+                                value: value,
+                                child: Text(
+                                  value,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: isSmallScreen ? 14 : 16,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (String? newValue) {
+                              if (newValue != null) {
+                                setState(() {
+                                  _selectedPriority = newValue;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                // Cancel button
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: Text(
+                    'Cancel',
+                    style: GoogleFonts.poppins(
+                      fontSize: isSmallScreen ? 14 : 16,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                ),
+                // Save button
+                ElevatedButton(
+                  onPressed: () {
+                    // Create updated task
+                    final updatedTask = Task(
+                      id: task.id,
+                      title: _titleController.text,
+                      description: _descriptionController.text,
+                      category: _selectedCategory,
+                      priority: _selectedPriority,
+                      startTime: task.startTime,
+                      endTime: task.endTime,
+                      date: task.date,
+                      isCompleted: task.isCompleted,
+                    );
+                    
+                    // Update task in the bloc
+                    context.read<TaskBloc>().add(UpdateTask(updatedTask));
+                    
+                    // Show success message
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Task updated successfully'),
+                        backgroundColor: Colors.green,
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                    
+                    Navigator.of(context).pop();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryColor,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isSmallScreen ? 16 : 24, 
+                      vertical: isSmallScreen ? 8 : 12
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: Text(
+                    'Save',
+                    style: GoogleFonts.poppins(
+                      fontSize: isSmallScreen ? 14 : 16,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              actionsPadding: EdgeInsets.symmetric(
+                horizontal: 16, 
+                vertical: isSmallScreen ? 8 : 12
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _scanQRCode() {
