@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
 import '../../domain/entities/task.dart';
-import '../bloc/task_bloc.dart';
+import '../cubit/task_cubit.dart';
 
 class CreateTaskPage extends StatefulWidget {
   final DateTime selectedDate;
@@ -118,7 +118,7 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
     final screenSize = MediaQuery.of(context).size;
     final isSmallScreen = screenSize.width < 360;
     final isVerySmallScreen = screenSize.width < 320;
-    
+
     return Scaffold(
       // Ensure layout adjusts when keyboard opens
       resizeToAvoidBottomInset: true,
@@ -157,9 +157,9 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
           key: _formKey,
           child: SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-              horizontal: isVerySmallScreen ? 12.0 : (isSmallScreen ? 14.0 : 16.0), 
-              vertical: isSmallScreen ? 6.0 : 8.0
-            ),
+                horizontal:
+                    isVerySmallScreen ? 12.0 : (isSmallScreen ? 14.0 : 16.0),
+                vertical: isSmallScreen ? 6.0 : 8.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -178,27 +178,45 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
                 SizedBox(height: isSmallScreen ? 10 : 14),
 
                 // Time Fields
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildTimeField(
-                        label: 'Start Time',
-                        time: _startTime,
-                        icon: CupertinoIcons.flag,
-                        onTap: () => _selectTime(context, true),
+                isSmallScreen
+                    ? Column(
+                        children: [
+                          _buildTimeField(
+                            label: 'Start Time',
+                            time: _startTime,
+                            icon: CupertinoIcons.flag,
+                            onTap: () => _selectTime(context, true),
+                          ),
+                          SizedBox(height: isSmallScreen ? 8 : 12),
+                          _buildTimeField(
+                            label: 'End Time',
+                            time: _endTime,
+                            icon: CupertinoIcons.play,
+                            onTap: () => _selectTime(context, false),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: _buildTimeField(
+                              label: 'Start Time',
+                              time: _startTime,
+                              icon: CupertinoIcons.flag,
+                              onTap: () => _selectTime(context, true),
+                            ),
+                          ),
+                          SizedBox(width: isSmallScreen ? 8 : 12),
+                          Expanded(
+                            child: _buildTimeField(
+                              label: 'End Time',
+                              time: _endTime,
+                              icon: CupertinoIcons.play,
+                              onTap: () => _selectTime(context, false),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    SizedBox(width: isSmallScreen ? 8 : 12),
-                    Expanded(
-                      child: _buildTimeField(
-                        label: 'End Time',
-                        time: _endTime,
-                        icon: CupertinoIcons.play,
-                        onTap: () => _selectTime(context, false),
-                      ),
-                    ),
-                  ],
-                ),
                 SizedBox(height: isSmallScreen ? 10 : 14),
 
                 // Category Field
@@ -239,7 +257,8 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
                 Text(
                   'Select Color',
                   style: GoogleFonts.poppins(
-                    fontSize: isVerySmallScreen ? 13 : (isSmallScreen ? 14 : 15),
+                    fontSize:
+                        isVerySmallScreen ? 13 : (isSmallScreen ? 14 : 15),
                     fontWeight: FontWeight.w600,
                     color: Colors.black87,
                   ),
@@ -257,14 +276,16 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _selectedColor,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(isSmallScreen ? 8 : 12),
+                        borderRadius:
+                            BorderRadius.circular(isSmallScreen ? 8 : 12),
                       ),
                       elevation: 0,
                     ),
                     child: Text(
                       widget.existingTask != null ? 'Update Task' : 'Create',
                       style: GoogleFonts.poppins(
-                        fontSize: isVerySmallScreen ? 13 : (isSmallScreen ? 14 : 15),
+                        fontSize:
+                            isVerySmallScreen ? 13 : (isSmallScreen ? 14 : 15),
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
                       ),
@@ -272,7 +293,9 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
                   ),
                 ),
                 // Extra bottom space to avoid being covered by keyboard
-                SizedBox(height: MediaQuery.of(context).viewInsets.bottom + (isSmallScreen ? 8 : 12)),
+                SizedBox(
+                    height: MediaQuery.of(context).viewInsets.bottom +
+                        (isSmallScreen ? 8 : 12)),
               ],
             ),
           ),
@@ -294,7 +317,7 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
     final screenSize = MediaQuery.of(context).size;
     final isSmallScreen = screenSize.width < 360;
     final isVerySmallScreen = screenSize.width < 320;
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -310,7 +333,9 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
         Container(
           constraints: BoxConstraints(
             minHeight: isSmallScreen ? 45 : 50,
-            maxHeight: maxLines > 1 ? (isSmallScreen ? 100 : 120) : (isSmallScreen ? 45 : 50),
+            maxHeight: maxLines > 1
+                ? (isSmallScreen ? 100 : 120)
+                : (isSmallScreen ? 45 : 50),
           ),
           child: TextFormField(
             controller: controller,
@@ -327,22 +352,24 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
                 color: Colors.grey.shade400,
               ),
               prefixIcon: icon != null
-                  ? Container(
+                  ? SizedBox(
                       width: isSmallScreen ? 35 : 40,
                       child: Icon(
-                        icon, 
-                        color: _selectedColor, 
-                        size: isVerySmallScreen ? 16 : (isSmallScreen ? 18 : 20)
+                        icon,
+                        color: _selectedColor,
+                        size:
+                            isVerySmallScreen ? 16 : (isSmallScreen ? 18 : 20),
                       ),
                     )
                   : null,
               suffixIcon: isResizable
-                  ? Container(
+                  ? SizedBox(
                       width: isSmallScreen ? 30 : 35,
                       child: Icon(
                         CupertinoIcons.resize,
                         color: Colors.grey.shade400,
-                        size: isVerySmallScreen ? 12 : (isSmallScreen ? 14 : 16),
+                        size:
+                            isVerySmallScreen ? 12 : (isSmallScreen ? 14 : 16),
                       ),
                     )
                   : null,
@@ -381,7 +408,7 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
     final screenSize = MediaQuery.of(context).size;
     final isSmallScreen = screenSize.width < 360;
     final isVerySmallScreen = screenSize.width < 320;
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -399,8 +426,7 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
           child: Container(
             height: isSmallScreen ? 45 : 50,
             padding: EdgeInsets.symmetric(
-              horizontal: isVerySmallScreen ? 8 : (isSmallScreen ? 10 : 14)
-            ),
+                horizontal: isVerySmallScreen ? 8 : (isSmallScreen ? 10 : 14)),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(isSmallScreen ? 8 : 12),
@@ -408,17 +434,16 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
             ),
             child: Row(
               children: [
-                Icon(
-                  icon, 
-                  color: _selectedColor, 
-                  size: isVerySmallScreen ? 16 : (isSmallScreen ? 18 : 20)
-                ),
+                Icon(icon,
+                    color: _selectedColor,
+                    size: isVerySmallScreen ? 16 : (isSmallScreen ? 18 : 20)),
                 SizedBox(width: isSmallScreen ? 6 : 10),
                 Expanded(
                   child: Text(
                     _formatTime(time),
                     style: GoogleFonts.poppins(
-                      fontSize: isVerySmallScreen ? 12 : (isSmallScreen ? 13 : 14),
+                      fontSize:
+                          isVerySmallScreen ? 12 : (isSmallScreen ? 13 : 14),
                       color: Colors.black87,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -442,7 +467,7 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
     final screenSize = MediaQuery.of(context).size;
     final isSmallScreen = screenSize.width < 360;
     final isVerySmallScreen = screenSize.width < 320;
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -455,10 +480,12 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
           ),
         ),
         SizedBox(height: isSmallScreen ? 4 : 6),
-        Container(
+        SizedBox(
           height: isSmallScreen ? 45 : 50,
           child: DropdownButtonFormField<String>(
-            value: _selectedCategory,
+            value: (items.contains(_selectedCategory) && _selectedCategory != null)
+                ? _selectedCategory
+                : items.first,
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: GoogleFonts.poppins(
@@ -485,7 +512,10 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
               ),
               isDense: true,
             ),
-            items: items.map((String item) {
+            items: [
+              ...items,
+              if (_selectedCategory != null) _selectedCategory!,
+            ].toSet().map((String item) {
               return DropdownMenuItem<String>(
                 value: item,
                 child: Container(
@@ -495,7 +525,8 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
                   child: Text(
                     item,
                     style: GoogleFonts.poppins(
-                      fontSize: isVerySmallScreen ? 12 : (isSmallScreen ? 13 : 14),
+                      fontSize:
+                          isVerySmallScreen ? 12 : (isSmallScreen ? 13 : 14),
                       color: Colors.black87,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -511,7 +542,9 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
   }
 
   Widget _buildColorPicker() {
-    return Row(
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
       children: _colorOptions.map((color) {
         final isSelected = color == _selectedColor;
         return GestureDetector(
@@ -521,7 +554,6 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
             });
           },
           child: Container(
-            margin: const EdgeInsets.only(right: 12),
             width: 34,
             height: 34,
             decoration: BoxDecoration(
@@ -591,15 +623,14 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
       });
     }
   }
-
-  // Convert color to priority string
   String _getPriorityFromColor(Color color) {
     if (color == const Color(0xFFFF6B6B) || color == const Color(0xFFF59E0B)) {
-      return 'High';
-    } else if (color == const Color(0xFF10B981) || color == const Color(0xFF06B6D4)) {
-      return 'Medium';
+      return 'high';
+    } else if (color == const Color(0xFF10B981) ||
+        color == const Color(0xFF06B6D4)) {
+      return 'medium';
     } else {
-      return 'Low';
+      return 'low';
     }
   }
 
@@ -620,12 +651,13 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
 
       // Use a try-catch block to handle any potential errors
       try {
+        final taskCubit = context.read<TaskCubit>();
         if (widget.existingTask != null) {
-          context.read<TaskBloc>().add(UpdateTask(task));
+          taskCubit.updateTask(task);
         } else {
-          context.read<TaskBloc>().add(AddTask(task));
+          taskCubit.addTask(task);
         }
-        
+
         Navigator.of(context).pop();
 
         HapticFeedback.lightImpact();
@@ -660,3 +692,8 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
     }
   }
 }
+
+
+
+
+

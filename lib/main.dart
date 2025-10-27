@@ -3,39 +3,44 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'dart:async';
-import 'dart:developer' as developer;
+import 'core/utils/logger.dart';
 
-import 'core/theme/app_theme.dart';
 import 'core/theme/platform_theme.dart';
-import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'core/di/service_locator.dart';
+import 'features/auth/presentation/cubit/auth_cubit.dart';
 import 'features/auth/presentation/pages/login_page.dart';
-import 'features/education/presentation/bloc/education_bloc.dart';
+import 'features/education/presentation/cubit/education_cubit.dart';
 import 'features/education/presentation/pages/education_level_page.dart';
-import 'features/task_management/presentation/bloc/task_bloc.dart';
+import 'features/task_management/presentation/cubit/task_cubit.dart';
+
 import 'features/task_management/presentation/pages/home_page.dart';
+
+import 'features/task_management/domain/usecases/load_tasks_usecase.dart';
+import 'features/task_management/domain/usecases/add_task_usecase.dart';
+import 'features/task_management/domain/usecases/update_task_usecase.dart';
+import 'features/task_management/domain/usecases/delete_task_usecase.dart';
+import 'features/task_management/domain/usecases/toggle_task_completion_usecase.dart';
+import 'features/task_management/domain/usecases/get_task_by_id_usecase.dart';
+import 'features/auth/domain/usecases/sign_in_with_google_usecase.dart';
+import 'features/auth/domain/usecases/sign_in_with_apple_usecase.dart';
+import 'features/auth/domain/usecases/sign_in_with_email_usecase.dart';
+import 'features/auth/domain/usecases/sign_out_usecase.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
+  // Initialize service locator
+  setupLocator();
+
   // Set up global error handling
   FlutterError.onError = (FlutterErrorDetails details) {
-    developer.log(
-      'Flutter Error: ${details.exception}',
-      name: 'TaskManager',
-      error: details.exception,
-      stackTrace: details.stack,
-    );
+    Logger.logFlutterError(details.exception, details.stack);
   };
 
   runZonedGuarded(
     () => runApp(const MyApp()),
     (error, stackTrace) {
-      developer.log(
-        'Uncaught Error: $error',
-        name: 'TaskManager',
-        error: error,
-        stackTrace: stackTrace,
-      );
+      Logger.logUncaught(error, stackTrace);
     },
   );
 }
@@ -47,14 +52,26 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider<AuthBloc>(
-          create: (context) => AuthBloc(),
+        BlocProvider<AuthCubit>(
+          create: (context) => AuthCubit(
+            getIt<SignInWithGoogleUseCase>(),
+            getIt<SignInWithAppleUseCase>(),
+            getIt<SignInWithEmailUseCase>(),
+            getIt<SignOutUseCase>(),
+          ),
         ),
-        BlocProvider<EducationBloc>(
-          create: (context) => EducationBloc(),
+        BlocProvider<EducationCubit>(
+          create: (context) => EducationCubit(),
         ),
-        BlocProvider<TaskBloc>(
-          create: (context) => TaskBloc()..add(LoadTasks(DateTime.now())),
+        BlocProvider<TaskCubit>(
+          create: (context) => TaskCubit(
+            getIt<LoadTasksUseCase>(),
+            getIt<AddTaskUseCase>(),
+            getIt<UpdateTaskUseCase>(),
+            getIt<DeleteTaskUseCase>(),
+            getIt<ToggleTaskCompletionUseCase>(),
+            getIt<GetTaskByIdUseCase>(),
+          )..loadTasks(DateTime.now()),
         ),
       ],
       child: MaterialApp(

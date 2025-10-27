@@ -29,53 +29,27 @@ class ErrorHandler {
     } else if (error is FormatException) {
       return 'Data format error: ${error.message}';
     } else if (error is Exception) {
-      return 'An error occurred: ${error.toString()}';
+      return error.toString().replaceAll('Exception: ', '');
     } else {
       return 'An unexpected error occurred';
     }
   }
 
-  /// Show error dialog to user
-  static void showErrorDialog(
-    BuildContext context,
-    String title,
-    String message, {
-    VoidCallback? onRetry,
-  }) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          if (onRetry != null)
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                onRetry();
-              },
-              child: const Text('Retry'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Show error snackbar
-  static void showErrorSnackBar(
-    BuildContext context,
-    String message, {
-    Duration duration = const Duration(seconds: 4),
-  }) {
+  /// Show error in UI using SnackBar
+  static void showError(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-        duration: duration,
+        content: Text(
+          message,
+          style: const TextStyle(color: Colors.white),
+        ),
+        backgroundColor: Colors.red[700],
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Dismiss',
           textColor: Colors.white,
@@ -87,25 +61,69 @@ class ErrorHandler {
     );
   }
 
+  /// Show success message in UI using SnackBar
+  static void showSuccess(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: const TextStyle(color: Colors.white),
+        ),
+        backgroundColor: Colors.green[700],
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   /// Validate task input data
   static void validateTask(dynamic task) {
     if (task == null) {
       throw ArgumentError('Task cannot be null');
     }
-    
-    // Use reflection-like approach to check properties
+
     try {
-      final id = task.id;
-      final title = task.title;
-      
-      if (id == null || id.isEmpty) {
+      // Required fields
+      if (task.id == null || task.id.isEmpty) {
         throw ArgumentError('Task ID cannot be null or empty');
       }
-      if (title == null || title.isEmpty) {
+      if (task.title == null || task.title.isEmpty) {
         throw ArgumentError('Task title cannot be null or empty');
       }
+      if (task.date == null) {
+        throw ArgumentError('Task date cannot be null');
+      }
+      if (task.startTime == null || task.startTime.isEmpty) {
+        throw ArgumentError('Task start time cannot be null or empty');
+      }
+      if (task.endTime == null || task.endTime.isEmpty) {
+        throw ArgumentError('Task end time cannot be null or empty');
+      }
+
+      // Optional fields with defaults
+      if (task.description == null) {
+        throw ArgumentError('Task description cannot be null');
+      }
+      if (task.priority == null || task.priority.isEmpty) {
+        throw ArgumentError('Task priority cannot be null or empty');
+      }
+      if (task.category == null || task.category.isEmpty) {
+        throw ArgumentError('Task category cannot be null or empty');
+      }
+
+      // Validate date is not in the past
+      final now = DateTime.now();
+      final taskDate = DateTime(task.date.year, task.date.month, task.date.day);
+      final today = DateTime(now.year, now.month, now.day);
+      if (taskDate.isBefore(today)) {
+        throw ArgumentError('Task date cannot be in the past');
+      }
     } catch (e) {
-      throw ArgumentError('Invalid task structure: $e');
+      throw ArgumentError(e.toString().replaceAll('Exception: ', ''));
     }
   }
 
@@ -114,12 +132,42 @@ class ErrorHandler {
     if (date == null) {
       throw ArgumentError('${fieldName ?? 'Date'} cannot be null');
     }
+
+    final now = DateTime.now();
+    if (date.isBefore(DateTime(now.year, now.month, now.day))) {
+      throw ArgumentError('${fieldName ?? 'Date'} cannot be in the past');
+    }
   }
 
-  /// Validate string input
-  static void validateString(String? value, String fieldName) {
-    if (value == null || value.trim().isEmpty) {
-      throw ArgumentError('$fieldName cannot be null or empty');
+  /// Validate string input with custom validation
+  static void validateString(
+    String? value,
+    String fieldName, {
+    bool allowEmpty = false,
+    int? minLength,
+    int? maxLength,
+    Pattern? pattern,
+    String? patternErrorMessage,
+  }) {
+    if (value == null) {
+      throw ArgumentError('$fieldName cannot be null');
+    }
+
+    if (!allowEmpty && value.isEmpty) {
+      throw ArgumentError('$fieldName cannot be empty');
+    }
+
+    if (minLength != null && value.length < minLength) {
+      throw ArgumentError('$fieldName must be at least $minLength characters');
+    }
+
+    if (maxLength != null && value.length > maxLength) {
+      throw ArgumentError('$fieldName cannot exceed $maxLength characters');
+    }
+
+    if (pattern != null && !RegExp(pattern.toString()).hasMatch(value)) {
+      throw ArgumentError(
+          patternErrorMessage ?? '$fieldName has an invalid format');
     }
   }
 }

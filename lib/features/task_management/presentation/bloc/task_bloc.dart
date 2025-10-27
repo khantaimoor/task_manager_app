@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
-import 'dart:developer' as developer;
 import '../../domain/entities/task.dart';
+import '../../domain/repositories/task_repository.dart';
 import '../../../../core/error/error_handler.dart';
 
 // Events
@@ -90,66 +90,9 @@ class TasksError extends TaskState {
 
 // Bloc
 class TaskBloc extends Bloc<TaskEvent, TaskState> {
-  // Mock data for demo purposes
-  final List<Task> _mockTasks = [
-    Task(
-      id: '1',
-      title: 'Programming',
-      description: 'Create a unique emotional story that describes better than words',
-      date: DateTime.now(),
-      startTime: '10:30 AM',
-      endTime: '11:30 AM',
-      isCompleted: false,
-      priority: 'high',
-      category: 'Programming',
-    ),
-    Task(
-      id: '2',
-      title: 'Math',
-      description: 'Create a unique emotional story that describes better than words',
-      date: DateTime.now(),
-      startTime: '11:30 AM',
-      endTime: '12:30 PM',
-      isCompleted: false,
-      priority: 'medium',
-      category: 'Math',
-    ),
-    Task(
-      id: '3',
-      title: 'Geometry',
-      description: 'Create a unique emotional story that describes better than words',
-      date: DateTime.now().add(const Duration(days: 1)),
-      startTime: '11:30 AM',
-      endTime: '12:30 PM',
-      isCompleted: false,
-      priority: 'low',
-      category: 'Geometry',
-    ),
-    Task(
-      id: '4',
-      title: 'Geometry',
-      description: 'Create a unique emotional story that describes better than words',
-      date: DateTime.now().add(const Duration(days: 1)),
-      startTime: '11:30 AM',
-      endTime: '12:30 PM',
-      isCompleted: false,
-      priority: 'low',
-      category: 'Geometry',
-    ),
-    Task(
-      id: '5',
-      title: 'English Essay',
-      description: 'Write literature analysis',
-      date: DateTime.now().add(const Duration(days: 2)),
-      startTime: '2:00 PM',
-      endTime: '3:00 PM',
-      isCompleted: true,
-      priority: 'medium',
-      category: 'English',
-    ),
-  ];
+  final TaskRepository _repository;
 
-  TaskBloc() : super(TaskInitial()) {
+  TaskBloc(this._repository) : super(TaskInitial()) {
     on<LoadTasks>(_onLoadTasks);
     on<AddTask>(_onAddTask);
     on<UpdateTask>(_onUpdateTask);
@@ -157,27 +100,28 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     on<ToggleTaskCompletion>(_onToggleTaskCompletion);
   }
 
-  void _onLoadTasks(
+  Future<void> _onLoadTasks(
     LoadTasks event,
     Emitter<TaskState> emit,
-  ) {
+  ) async {
     emit(TasksLoading());
     try {
       // Validate input date
       ErrorHandler.validateDate(event.date, 'Selected date');
 
-      // Filter tasks for today and upcoming days (next 7 days)
+      // Load all tasks and filter for today and upcoming days (next 7 days)
+      final allTasks = await _repository.getAllTasks();
       final today = DateTime.now();
       final endDate = today.add(const Duration(days: 7));
-      
-      final tasksForPeriod = _mockTasks.where((task) {
-        if (task.date == null) return false;
-        final taskDate = DateTime(task.date.year, task.date.month, task.date.day);
+
+      final tasksForPeriod = allTasks.where((task) {
+        final taskDate =
+            DateTime(task.date.year, task.date.month, task.date.day);
         final todayDate = DateTime(today.year, today.month, today.day);
         final endDateOnly = DateTime(endDate.year, endDate.month, endDate.day);
-        
-        return taskDate.isAtSameMomentAs(todayDate) || 
-               (taskDate.isAfter(todayDate) && taskDate.isBefore(endDateOnly));
+
+        return taskDate.isAtSameMomentAs(todayDate) ||
+            (taskDate.isAfter(todayDate) && taskDate.isBefore(endDateOnly));
       }).toList();
 
       emit(TasksLoaded(tasksForPeriod, event.date));
@@ -192,46 +136,30 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     }
   }
 
-  void _onAddTask(
+  Future<void> _onAddTask(
     AddTask event,
     Emitter<TaskState> emit,
-  ) {
-    // Always persist to the in-memory source, regardless of current state
+  ) async {
     try {
-      // Validate task input
       ErrorHandler.validateTask(event.task);
 
-      // Check if task with same ID already exists in mock data
-      final existingTaskIndex = _mockTasks.indexWhere((t) => t.id == event.task.id);
-      if (existingTaskIndex >= 0) {
-        _mockTasks[existingTaskIndex] = event.task;
-      } else {
-        _mockTasks.add(event.task);
+      final existing = await _repository.getTaskById(event.task.id);
+      if (existing != null) {
+        throw StateError('A task with this ID already exists');
       }
 
-      // If tasks are currently loaded for a specific date, update that view too
+      await _repository.addTask(event.task);
+
       final currentState = state;
       if (currentState is TasksLoaded) {
-        final shouldAppear = event.task.date != null &&
-            event.task.date.year == currentState.selectedDate.year &&
-            event.task.date.month == currentState.selectedDate.month &&
-            event.task.date.day == currentState.selectedDate.day;
+        final shouldAppear =
+            isSameDay(event.task.date, currentState.selectedDate);
 
-        List<Task> updatedTasks;
         if (shouldAppear) {
-          // Check if task already exists in current view
-          final viewIndex = currentState.tasks.indexWhere((t) => t.id == event.task.id);
-          if (viewIndex >= 0) {
-            updatedTasks = List<Task>.from(currentState.tasks);
-            updatedTasks[viewIndex] = event.task;
-          } else {
-            updatedTasks = List<Task>.from(currentState.tasks)..add(event.task);
-          }
-        } else {
-          updatedTasks = currentState.tasks;
+          final updatedTasks = List<Task>.from(currentState.tasks)
+            ..add(event.task);
+          emit(TasksLoaded(updatedTasks, currentState.selectedDate));
         }
-
-        emit(TasksLoaded(updatedTasks, currentState.selectedDate));
       }
     } catch (e, stackTrace) {
       ErrorHandler.logError(
@@ -244,81 +172,83 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     }
   }
 
-  void _onUpdateTask(
+  Future<void> _onUpdateTask(
     UpdateTask event,
     Emitter<TaskState> emit,
-  ) {
-    final currentState = state;
-    if (currentState is TasksLoaded) {
-      try {
-        // Create a new list with the updated task
+  ) async {
+    try {
+      ErrorHandler.validateTask(event.task);
+
+      final existing = await _repository.getTaskById(event.task.id);
+      if (existing == null) {
+        throw StateError('Task not found');
+      }
+
+      await _repository.updateTask(event.task);
+
+      final currentState = state;
+      if (currentState is TasksLoaded) {
         final updatedTasks = currentState.tasks.map((task) {
           return task.id == event.task.id ? event.task : task;
         }).toList();
 
-        // Update the task in the mock data source
-        final index = _mockTasks.indexWhere((task) => task.id == event.task.id);
-        if (index != -1) {
-          _mockTasks[index] = event.task;
-        } else {
-          // If task doesn't exist in mock data, add it
-          _mockTasks.add(event.task);
-        }
-
-        // Filter tasks if the date has changed
-        final filteredTasks = updatedTasks.where((task) {
-          return task.date.year == currentState.selectedDate.year &&
-              task.date.month == currentState.selectedDate.month &&
-              task.date.day == currentState.selectedDate.day;
-        }).toList();
+        // Filter out tasks that don't belong to the selected date
+        final filteredTasks = updatedTasks
+            .where((task) => isSameDay(task.date, currentState.selectedDate))
+            .toList();
 
         emit(TasksLoaded(filteredTasks, currentState.selectedDate));
-      } catch (e, stackTrace) {
-        ErrorHandler.logError(
-          'Failed to update task',
-          e,
-          stackTrace,
-          'TaskBloc._onUpdateTask',
-        );
-        emit(TasksError(ErrorHandler.getDisplayMessage(e)));
       }
+    } catch (e, stackTrace) {
+      ErrorHandler.logError(
+        'Failed to update task',
+        e,
+        stackTrace,
+        'TaskBloc._onUpdateTask',
+      );
+      emit(TasksError(ErrorHandler.getDisplayMessage(e)));
     }
   }
 
-  void _onDeleteTask(
+  Future<void> _onDeleteTask(
     DeleteTask event,
     Emitter<TaskState> emit,
-  ) {
-    final currentState = state;
-    if (currentState is TasksLoaded) {
-      try {
-        // Remove the task with the specified ID
+  ) async {
+    try {
+      ErrorHandler.validateString(event.taskId, 'Task ID');
+
+      await _repository.deleteTask(event.taskId);
+
+      final currentState = state;
+      if (currentState is TasksLoaded) {
         final updatedTasks = currentState.tasks
             .where((task) => task.id != event.taskId)
             .toList();
-        // Also remove from the mock data source
-        _mockTasks.removeWhere((task) => task.id == event.taskId);
+
         emit(TasksLoaded(updatedTasks, currentState.selectedDate));
-      } catch (e, stackTrace) {
-        ErrorHandler.logError(
-          'Failed to delete task',
-          e,
-          stackTrace,
-          'TaskBloc._onDeleteTask',
-        );
-        emit(TasksError(ErrorHandler.getDisplayMessage(e)));
       }
+    } catch (e, stackTrace) {
+      ErrorHandler.logError(
+        'Failed to delete task',
+        e,
+        stackTrace,
+        'TaskBloc._onDeleteTask',
+      );
+      emit(TasksError(ErrorHandler.getDisplayMessage(e)));
     }
   }
 
-  void _onToggleTaskCompletion(
+  Future<void> _onToggleTaskCompletion(
     ToggleTaskCompletion event,
     Emitter<TaskState> emit,
-  ) {
-    final currentState = state;
-    if (currentState is TasksLoaded) {
-      try {
-        // Find the task to toggle in the current state
+  ) async {
+    try {
+      ErrorHandler.validateString(event.taskId, 'Task ID');
+
+      await _repository.toggleTaskCompletion(event.taskId);
+
+      final currentState = state;
+      if (currentState is TasksLoaded) {
         final updatedTasks = currentState.tasks.map((task) {
           if (task.id == event.taskId) {
             return task.copyWith(isCompleted: !task.isCompleted);
@@ -326,23 +256,22 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
           return task;
         }).toList();
 
-        // Update the task in the mock data source as well
-        final index = _mockTasks.indexWhere((task) => task.id == event.taskId);
-        if (index != -1) {
-          final task = _mockTasks[index];
-          _mockTasks[index] = task.copyWith(isCompleted: !task.isCompleted);
-        }
-
         emit(TasksLoaded(updatedTasks, currentState.selectedDate));
-      } catch (e, stackTrace) {
-        ErrorHandler.logError(
-          'Failed to toggle task completion',
-          e,
-          stackTrace,
-          'TaskBloc._onToggleTaskCompletion',
-        );
-        emit(TasksError(ErrorHandler.getDisplayMessage(e)));
       }
+    } catch (e, stackTrace) {
+      ErrorHandler.logError(
+        'Failed to toggle task completion',
+        e,
+        stackTrace,
+        'TaskBloc._onToggleTaskCompletion',
+      );
+      emit(TasksError(ErrorHandler.getDisplayMessage(e)));
     }
+  }
+
+  bool isSameDay(DateTime date1, DateTime date2) {
+    return date1.year == date2.year &&
+        date1.month == date2.month &&
+        date1.day == date2.day;
   }
 }

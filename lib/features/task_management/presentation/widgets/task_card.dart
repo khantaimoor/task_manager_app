@@ -6,11 +6,7 @@ class TaskCard extends StatelessWidget {
   final Task task;
   final VoidCallback onTap;
 
-  const TaskCard({
-    Key? key,
-    required this.task,
-    required this.onTap,
-  }) : super(key: key);
+  const TaskCard({super.key, required this.task, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +19,7 @@ class TaskCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
+              color: Colors.grey.withValues(alpha: 0.1),
               spreadRadius: 1,
               blurRadius: 5,
               offset: const Offset(0, 2),
@@ -33,12 +29,14 @@ class TaskCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               _buildTaskStatusIndicator(),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       task.title,
@@ -50,8 +48,10 @@ class TaskCard extends StatelessWidget {
                             ? TextDecoration.lineThrough
                             : null,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       task.description,
                       style: TextStyle(
@@ -61,26 +61,34 @@ class TaskCard extends StatelessWidget {
                             ? TextDecoration.lineThrough
                             : null,
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
-                        _buildTimeIndicator(),
-                        const SizedBox(width: 16),
+                        Flexible(child: _buildTimeIndicator()),
+                        const SizedBox(width: 12),
+                        Flexible(child: _buildPriorityChip()),
                       ],
                     ),
                   ],
                 ),
               ),
-              Checkbox(
-                value: task.isCompleted,
-                activeColor: AppTheme.primaryColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: Checkbox(
+                  value: task.isCompleted,
+                  activeColor: AppTheme.primaryColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  onChanged: (bool? value) {
+                    // This should be handled by parent callback if needed
+                  },
                 ),
-                onChanged: (bool? value) {
-                  // This would be handled by the parent widget
-                },
               ),
             ],
           ),
@@ -92,7 +100,6 @@ class TaskCard extends StatelessWidget {
   Widget _buildTaskStatusIndicator() {
     return Container(
       width: 4,
-      height: 80,
       decoration: BoxDecoration(
         color: _getPriorityColor(),
         borderRadius: BorderRadius.circular(4),
@@ -102,21 +109,40 @@ class TaskCard extends StatelessWidget {
 
   Widget _buildTimeIndicator() {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(
+        Icon(
           Icons.access_time,
           size: 16,
-          color: Colors.grey,
+          color: Colors.grey[600],
         ),
         const SizedBox(width: 4),
         Text(
           '${task.startTime} - ${task.endTime}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: Colors.grey,
+            color: Colors.grey[600],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildPriorityChip() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: _getPriorityColor().withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        task.priority.toUpperCase(),
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: _getPriorityColor(),
+        ),
+      ),
     );
   }
 
@@ -129,7 +155,7 @@ class TaskCard extends StatelessWidget {
       case 'low':
         return Colors.green;
       default:
-        return AppTheme.primaryColor;
+        return Colors.grey;
     }
   }
 }

@@ -1,9 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../domain/repositories/auth_repository.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  AuthBloc() : super(AuthInitial()) {
+  final AuthRepository _repository;
+
+  AuthBloc(this._repository) : super(AuthInitial()) {
     on<SignInWithGoogle>(_onSignInWithGoogle);
     on<SignInWithApple>(_onSignInWithApple);
     on<SignInWithEmail>(_onSignInWithEmail);
@@ -16,9 +19,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(AuthLoading());
     try {
-      // This would be replaced with actual Firebase authentication
-      await Future.delayed(const Duration(seconds: 1));
-      emit(const Authenticated('google_user_id'));
+      final userId = await _repository.signInWithGoogle();
+      emit(Authenticated(userId));
     } catch (e) {
       emit(AuthError(e.toString()));
     }
@@ -30,9 +32,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(AuthLoading());
     try {
-      // This would be replaced with actual Firebase authentication
-      await Future.delayed(const Duration(seconds: 1));
-      emit(const Authenticated('apple_user_id'));
+      final userId = await _repository.signInWithApple();
+      emit(Authenticated(userId));
     } catch (e) {
       emit(AuthError(e.toString()));
     }
@@ -44,9 +45,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(AuthLoading());
     try {
-      // This would be replaced with actual Firebase authentication
-      await Future.delayed(const Duration(seconds: 1));
-      emit(Authenticated(event.email));
+      final userId = await _repository.signInWithEmail(event.email);
+      emit(Authenticated(userId));
     } catch (e) {
       emit(AuthError(e.toString()));
     }
@@ -58,8 +58,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(AuthLoading());
     try {
-      // This would be replaced with actual Firebase sign out
-      await Future.delayed(const Duration(milliseconds: 500));
+      await _repository.signOut();
       emit(Unauthenticated());
     } catch (e) {
       emit(AuthError(e.toString()));
