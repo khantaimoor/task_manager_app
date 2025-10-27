@@ -22,7 +22,8 @@ class TaskDetailPage extends StatefulWidget {
   State<TaskDetailPage> createState() => _TaskDetailPageState();
 }
 
-class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStateMixin {
+class _TaskDetailPageState extends State<TaskDetailPage>
+    with TickerProviderStateMixin {
   double progressValue = 0.48; // 48% as shown in the image
   String selectedCategory = 'To Do';
   final List<String> categories = ['To Do', 'In Progress', 'Done'];
@@ -67,13 +68,17 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildTaskHeader(context),
-                  SizedBox(height: ResponsiveUtils.getResponsiveHeight(context, 20)),
+                  SizedBox(
+                      height: ResponsiveUtils.getResponsiveHeight(context, 20)),
                   _buildProgressSection(context),
-                  SizedBox(height: ResponsiveUtils.getResponsiveHeight(context, 20)),
+                  SizedBox(
+                      height: ResponsiveUtils.getResponsiveHeight(context, 20)),
                   _buildCategorySelector(context),
-                  SizedBox(height: ResponsiveUtils.getResponsiveHeight(context, 20)),
+                  SizedBox(
+                      height: ResponsiveUtils.getResponsiveHeight(context, 20)),
                   _buildDescriptionSection(context),
-                  SizedBox(height: ResponsiveUtils.getResponsiveHeight(context, 24)),
+                  SizedBox(
+                      height: ResponsiveUtils.getResponsiveHeight(context, 24)),
                   _buildActionButtons(context),
                 ],
               ),
@@ -81,7 +86,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
           );
         },
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(context),
+      bottomNavigationBar: SafeArea(child: _buildBottomNavigationBar(context)),
     );
   }
 
@@ -131,7 +136,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 10,
             offset: const Offset(0, 2),
@@ -146,7 +151,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: widget.taskColor.withOpacity(0.1),
+                  color: widget.taskColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -163,18 +168,22 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
                     Text(
                       widget.taskTitle,
                       style: GoogleFonts.poppins(
-                        fontSize: ResponsiveUtils.getResponsiveFontSize(context, 20),
+                        fontSize:
+                            ResponsiveUtils.getResponsiveFontSize(context, 20),
                         fontWeight: FontWeight.w600,
                         color: AppTheme.primaryTextColor,
                       ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 2,
                     ),
-                    SizedBox(height: ResponsiveUtils.getResponsiveHeight(context, 4)),
+                    SizedBox(
+                        height:
+                            ResponsiveUtils.getResponsiveHeight(context, 4)),
                     Text(
                       'Due: Today, 5:00 PM',
                       style: GoogleFonts.poppins(
-                        fontSize: ResponsiveUtils.getResponsiveFontSize(context, 14),
+                        fontSize:
+                            ResponsiveUtils.getResponsiveFontSize(context, 14),
                         color: AppTheme.secondaryTextColor,
                       ),
                     ),
@@ -197,7 +206,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 10,
             offset: const Offset(0, 2),
@@ -227,7 +236,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
                       child: LinearProgressIndicator(
                         value: _progressAnimation.value,
                         backgroundColor: Colors.grey.shade200,
-                        valueColor: AlwaysStoppedAnimation<Color>(widget.taskColor),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(widget.taskColor),
                         minHeight: 8,
                       ),
                     );
@@ -259,7 +269,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 10,
             offset: const Offset(0, 2),
@@ -300,16 +310,20 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
                     color: isSelected ? widget.taskColor : Colors.grey.shade100,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isSelected ? widget.taskColor : Colors.grey.shade300,
+                      color:
+                          isSelected ? widget.taskColor : Colors.grey.shade300,
                       width: 1,
                     ),
                   ),
                   child: Text(
                     category,
                     style: GoogleFonts.poppins(
-                      fontSize: ResponsiveUtils.getResponsiveFontSize(context, 14),
+                      fontSize:
+                          ResponsiveUtils.getResponsiveFontSize(context, 14),
                       fontWeight: FontWeight.w500,
-                      color: isSelected ? Colors.white : AppTheme.secondaryTextColor,
+                      color: isSelected
+                          ? Colors.white
+                          : AppTheme.secondaryTextColor,
                     ),
                   ),
                 ),
@@ -330,7 +344,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 10,
             offset: const Offset(0, 2),
@@ -428,7 +442,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             spreadRadius: 1,
             blurRadius: 10,
             offset: const Offset(0, -2),
@@ -503,7 +517,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              SizedBox(height: ResponsiveUtils.getResponsiveHeight(context, 20)),
+              SizedBox(
+                  height: ResponsiveUtils.getResponsiveHeight(context, 20)),
               ListTile(
                 leading: Icon(Icons.edit, color: AppTheme.primaryColor),
                 title: Text('Edit Task', style: GoogleFonts.poppins()),
@@ -575,10 +590,11 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
       curve: Curves.easeInOut,
     ));
     _progressAnimationController.forward();
-    
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Task completed successfully!', style: GoogleFonts.poppins()),
+        content:
+            Text('Task completed successfully!', style: GoogleFonts.poppins()),
         backgroundColor: AppTheme.primaryColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -590,12 +606,15 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete Task', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
-        content: Text('Are you sure you want to delete this task?', style: GoogleFonts.poppins()),
+        title: Text('Delete Task',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+        content: Text('Are you sure you want to delete this task?',
+            style: GoogleFonts.poppins()),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Cancel', style: GoogleFonts.poppins(color: AppTheme.secondaryTextColor)),
+            child: Text('Cancel',
+                style: GoogleFonts.poppins(color: AppTheme.secondaryTextColor)),
           ),
           TextButton(
             onPressed: () {
@@ -603,14 +622,17 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Task deleted successfully!', style: GoogleFonts.poppins()),
+                  content: Text('Task deleted successfully!',
+                      style: GoogleFonts.poppins()),
                   backgroundColor: Colors.red,
                   behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
               );
             },
-            child: Text('Delete', style: GoogleFonts.poppins(color: Colors.red)),
+            child:
+                Text('Delete', style: GoogleFonts.poppins(color: Colors.red)),
           ),
         ],
       ),
@@ -620,12 +642,12 @@ class _TaskDetailPageState extends State<TaskDetailPage> with TickerProviderStat
   void _shareTask(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Task shared successfully!', style: GoogleFonts.poppins()),
+        content:
+            Text('Task shared successfully!', style: GoogleFonts.poppins()),
         backgroundColor: AppTheme.primaryColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
-
 }

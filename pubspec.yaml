@@ -51,6 +51,9 @@ dependencies:
   # Utilities
   get_it: ^7.6.7
   dartz: ^0.10.1
+  # Scanner (removed temporarily due to Android Gradle namespace issue)
+  # Re-added to allow scanner page to compile; run `flutter pub get` after this change.
+  mobile_scanner: ^3.0.0
 
 dev_dependencies:
   flutter_test:

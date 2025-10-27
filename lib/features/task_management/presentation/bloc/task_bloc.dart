@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
-import 'dart:developer' as developer;
 import '../../domain/entities/task.dart';
+import '../../domain/repositories/task_repository.dart';
 import '../../../../core/error/error_handler.dart';
 
 // Events
@@ -90,56 +90,9 @@ class TasksError extends TaskState {
 
 // Bloc
 class TaskBloc extends Bloc<TaskEvent, TaskState> {
-  // Mock data for demo purposes
-  final List<Task> _mockTasks = [
-    Task(
-      id: '1',
-      title: 'Programming',
-      description:
-          'Create a unique emotional story that describes better than words',
-      date: DateTime.now(),
-      startTime: '10:30 AM',
-      endTime: '11:30 AM',
-      isCompleted: false,
-      priority: 'high',
-      category: 'Programming',
-    ),
-    Task(
-      id: '2',
-      title: 'Math',
-      description: 'Solve calculus problems from chapter 3',
-      date: DateTime.now(),
-      startTime: '11:30 AM',
-      endTime: '12:30 PM',
-      isCompleted: false,
-      priority: 'medium',
-      category: 'Math',
-    ),
-    Task(
-      id: '3',
-      title: 'Geometry',
-      description: 'Practice geometric constructions and proofs',
-      date: DateTime.now().add(const Duration(days: 1)),
-      startTime: '2:00 PM',
-      endTime: '3:30 PM',
-      isCompleted: false,
-      priority: 'low',
-      category: 'Geometry',
-    ),
-    Task(
-      id: '4',
-      title: 'English Essay',
-      description: 'Write literature analysis on Shakespeare\'s Hamlet',
-      date: DateTime.now().add(const Duration(days: 2)),
-      startTime: '2:00 PM',
-      endTime: '4:00 PM',
-      isCompleted: true,
-      priority: 'medium',
-      category: 'English',
-    ),
-  ];
+  final TaskRepository _repository;
 
-  TaskBloc() : super(TaskInitial()) {
+  TaskBloc(this._repository) : super(TaskInitial()) {
     on<LoadTasks>(_onLoadTasks);
     on<AddTask>(_onAddTask);
     on<UpdateTask>(_onUpdateTask);
@@ -156,11 +109,12 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
       // Validate input date
       ErrorHandler.validateDate(event.date, 'Selected date');
 
-      // Filter tasks for today and upcoming days (next 7 days)
+      // Load all tasks and filter for today and upcoming days (next 7 days)
+      final allTasks = await _repository.getAllTasks();
       final today = DateTime.now();
       final endDate = today.add(const Duration(days: 7));
 
-      final tasksForPeriod = _mockTasks.where((task) {
+      final tasksForPeriod = allTasks.where((task) {
         final taskDate =
             DateTime(task.date.year, task.date.month, task.date.day);
         final todayDate = DateTime(today.year, today.month, today.day);
@@ -189,11 +143,12 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     try {
       ErrorHandler.validateTask(event.task);
 
-      if (_mockTasks.any((t) => t.id == event.task.id)) {
+      final existing = await _repository.getTaskById(event.task.id);
+      if (existing != null) {
         throw StateError('A task with this ID already exists');
       }
 
-      _mockTasks.add(event.task);
+      await _repository.addTask(event.task);
 
       final currentState = state;
       if (currentState is TasksLoaded) {
@@ -224,12 +179,12 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     try {
       ErrorHandler.validateTask(event.task);
 
-      final index = _mockTasks.indexWhere((task) => task.id == event.task.id);
-      if (index == -1) {
+      final existing = await _repository.getTaskById(event.task.id);
+      if (existing == null) {
         throw StateError('Task not found');
       }
 
-      _mockTasks[index] = event.task;
+      await _repository.updateTask(event.task);
 
       final currentState = state;
       if (currentState is TasksLoaded) {
@@ -262,7 +217,7 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     try {
       ErrorHandler.validateString(event.taskId, 'Task ID');
 
-      _mockTasks.removeWhere((task) => task.id == event.taskId);
+      await _repository.deleteTask(event.taskId);
 
       final currentState = state;
       if (currentState is TasksLoaded) {
@@ -290,19 +245,15 @@ class TaskBloc extends Bloc<TaskEvent, TaskState> {
     try {
       ErrorHandler.validateString(event.taskId, 'Task ID');
 
-      final index = _mockTasks.indexWhere((task) => task.id == event.taskId);
-      if (index == -1) {
-        throw StateError('Task not found');
-      }
-
-      final updatedTask = _mockTasks[index]
-          .copyWith(isCompleted: !_mockTasks[index].isCompleted);
-      _mockTasks[index] = updatedTask;
+      await _repository.toggleTaskCompletion(event.taskId);
 
       final currentState = state;
       if (currentState is TasksLoaded) {
         final updatedTasks = currentState.tasks.map((task) {
-          return task.id == event.taskId ? updatedTask : task;
+          if (task.id == event.taskId) {
+            return task.copyWith(isCompleted: !task.isCompleted);
+          }
+          return task;
         }).toList();
 
         emit(TasksLoaded(updatedTasks, currentState.selectedDate));

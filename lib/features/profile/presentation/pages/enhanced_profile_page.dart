@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+// removed unused import
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/responsive_utils.dart';
 
 class EnhancedProfilePage extends StatefulWidget {
@@ -23,10 +22,7 @@ class _EnhancedProfilePageState extends State<EnhancedProfilePage>
   String _userEmail = 'che.nevy@gmail.com';
   String _userPhone = '+971 52 657-0686';
   String _userLocation = 'UAE, Dubai';
-  String _userTimeZone = 'Dubai (GMT+4)';
-  String _userAvatar = 'assets/images/profile_avatar.png'; // Placeholder
-
-  int _currentIndex = 2; // Profile tab index
+  final String _userTimeZone = 'Dubai (GMT+4)';
 
   @override
   void initState() {
@@ -71,9 +67,11 @@ class _EnhancedProfilePageState extends State<EnhancedProfilePage>
         child: SlideTransition(
           position: _slideAnimation,
           child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: ResponsiveUtils.getResponsiveSpacing(context, 16),
-              vertical: 20,
+            padding: EdgeInsets.fromLTRB(
+              ResponsiveUtils.getResponsiveSpacing(context, 16),
+              20,
+              ResponsiveUtils.getResponsiveSpacing(context, 16),
+              24 + MediaQuery.of(context).viewInsets.bottom,
             ),
             child: Column(
               children: [
@@ -82,13 +80,11 @@ class _EnhancedProfilePageState extends State<EnhancedProfilePage>
                 _buildContactSection(),
                 const SizedBox(height: 32),
                 _buildEditButton(),
-                const SizedBox(height: 100), // Space for bottom nav
               ],
             ),
           ),
         ),
       ),
-
     );
   }
 
@@ -225,7 +221,7 @@ class _EnhancedProfilePageState extends State<EnhancedProfilePage>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -237,7 +233,7 @@ class _EnhancedProfilePageState extends State<EnhancedProfilePage>
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 24),
@@ -304,8 +300,6 @@ class _EnhancedProfilePageState extends State<EnhancedProfilePage>
       ),
     );
   }
-
-
 
   // Action methods
   void _showMoreOptions() {
@@ -380,18 +374,80 @@ class _EnhancedProfilePageState extends State<EnhancedProfilePage>
   }
 
   void _editProfile() {
-    // Navigate to edit profile page or show edit dialog
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Edit profile functionality coming soon!',
-          style: GoogleFonts.poppins(),
-        ),
-        backgroundColor: const Color(0xFF4FD1C7),
-      ),
+    // Show edit dialog and update local state when saved
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        final nameController = TextEditingController(text: _userName);
+        final emailController = TextEditingController(text: _userEmail);
+        final phoneController = TextEditingController(text: _userPhone);
+        final locationController = TextEditingController(text: _userLocation);
+
+        return AlertDialog(
+          title: Text('Edit Profile',
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: emailController,
+                  decoration: const InputDecoration(labelText: 'Email'),
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: phoneController,
+                  decoration: const InputDecoration(labelText: 'Phone'),
+                  keyboardType: TextInputType.phone,
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: locationController,
+                  decoration: const InputDecoration(labelText: 'Location'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('Cancel', style: GoogleFonts.poppins()),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                // Capture context-bound objects before awaiting
+                final navigator = Navigator.of(context);
+                final messenger = ScaffoldMessenger.of(context);
+
+                await Future.delayed(const Duration(milliseconds: 300));
+                if (!mounted) return;
+                setState(() {
+                  _userName = nameController.text.trim();
+                  _userEmail = emailController.text.trim();
+                  _userPhone = phoneController.text.trim();
+                  _userLocation = locationController.text.trim();
+                });
+                navigator.pop();
+                if (!mounted) return;
+                messenger.showSnackBar(
+                  SnackBar(
+                    content:
+                        Text('Profile updated', style: GoogleFonts.poppins()),
+                    backgroundColor: const Color(0xFF4FD1C7),
+                  ),
+                );
+              },
+              child: Text('Save', style: GoogleFonts.poppins()),
+            ),
+          ],
+        );
+      },
     );
   }
-
-
-
 }

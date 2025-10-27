@@ -7,6 +7,8 @@ import 'agenda_page.dart';
 import 'enhanced_tasks_page.dart';
 import 'create_task_page.dart';
 import '../../../profile/presentation/pages/enhanced_profile_page.dart';
+import 'alerts_page.dart';
+import 'search_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -18,12 +20,12 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
   late final PageController _pageController;
-  
+
   final List<Widget> _pages = [
     const AgendaPage(),
     const EnhancedTasksPage(),
-    const Center(child: Text('Notifications')),
-    const Center(child: Text('Search')),
+    const AlertsPage(),
+    const SearchPage(),
   ];
 
   @override
@@ -48,13 +50,15 @@ class _HomePageState extends State<HomePage> {
               elevation: 0,
               leading: Builder(
                 builder: (context) => IconButton(
-                  icon: const Icon(Icons.menu, color: AppTheme.primaryTextColor),
+                  icon:
+                      const Icon(Icons.menu, color: AppTheme.primaryTextColor),
                   onPressed: () => Scaffold.of(context).openDrawer(),
                 ),
               ),
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.person_outline, color: AppTheme.primaryTextColor),
+                  icon: const Icon(Icons.person_outline,
+                      color: AppTheme.primaryTextColor),
                   onPressed: () {
                     Navigator.push(
                       context,
@@ -88,7 +92,8 @@ class _HomePageState extends State<HomePage> {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withOpacity(PlatformUtils.isIOS ? 0.05 : 0.1),
+              color: Colors.grey
+                  .withValues(alpha: PlatformUtils.isIOS ? 0.05 : 0.1),
               spreadRadius: 1,
               blurRadius: PlatformUtils.getElevation() * 2,
               offset: const Offset(0, -2),
@@ -123,7 +128,7 @@ class _HomePageState extends State<HomePage> {
     final isSelected = _selectedIndex == index;
     final iconSize = 22.0;
     final fontSize = 10.0;
-    
+
     return InkWell(
       onTap: () {
         _handleNavigation(index);
@@ -168,7 +173,7 @@ class _HomePageState extends State<HomePage> {
                 end: Alignment.bottomRight,
                 colors: [
                   AppTheme.primaryColor,
-                  AppTheme.primaryColor.withOpacity(0.8),
+                  AppTheme.primaryColor.withValues(alpha: 0.8),
                 ],
               ),
             ),
@@ -183,7 +188,7 @@ class _HomePageState extends State<HomePage> {
                       width: 60,
                       height: 60,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -204,7 +209,7 @@ class _HomePageState extends State<HomePage> {
                     Text(
                       'che.nevy@gmail.com',
                       style: GoogleFonts.poppins(
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
                         fontSize: 14,
                       ),
                     ),
@@ -324,7 +329,8 @@ class _HomePageState extends State<HomePage> {
       title: Text(
         title,
         style: GoogleFonts.poppins(
-          color: isDestructive ? AppTheme.errorColor : AppTheme.primaryTextColor,
+          color:
+              isDestructive ? AppTheme.errorColor : AppTheme.primaryTextColor,
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -457,7 +463,8 @@ class _HomePageState extends State<HomePage> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => CreateTaskPage(selectedDate: DateTime.now()),
+                      builder: (context) =>
+                          CreateTaskPage(selectedDate: DateTime.now()),
                     ),
                   );
                 },

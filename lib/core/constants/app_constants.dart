@@ -20,5 +20,6 @@ class AppConstants {
     {'id': 3, 'name': 'Year 12-13', 'icon': 'assets/images/senior_high.svg'},
     {'id': 4, 'name': 'Bachelors', 'icon': 'assets/images/bachelors.svg'},
     {'id': 5, 'name': 'Masters', 'icon': 'assets/images/masters.svg'},
+    
   ];
 }

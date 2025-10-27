@@ -17,7 +17,8 @@ class PlatformUtils {
   static bool get isWeb => kIsWeb;
 
   /// Check if running on Desktop (Windows, macOS, Linux)
-  static bool get isDesktop => !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
+  static bool get isDesktop =>
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
 
   /// Check if running on Mobile (iOS or Android)
   static bool get isMobile => isIOS || isAndroid;
@@ -154,11 +155,13 @@ class PlatformUtils {
   }
 
   /// Get platform-specific card style
-  static BoxDecoration getCardDecoration(BuildContext context, {Color? borderColor}) {
+  static BoxDecoration getCardDecoration(BuildContext context,
+      {Color? borderColor}) {
     return BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(getBorderRadius()),
-      border: borderColor != null ? Border.all(color: borderColor, width: 1) : null,
+      border:
+          borderColor != null ? Border.all(color: borderColor, width: 1) : null,
       boxShadow: [
         BoxShadow(
           color: Colors.black.withValues(alpha: isIOS ? 0.1 : 0.15),
@@ -172,7 +175,7 @@ class PlatformUtils {
   /// Get platform-specific text selection theme
   static TextSelectionThemeData getTextSelectionTheme(BuildContext context) {
     final primaryColor = Theme.of(context).primaryColor;
-    
+
     if (isIOS) {
       return TextSelectionThemeData(
         cursorColor: primaryColor,
@@ -241,13 +244,13 @@ class PlatformUtils {
   static Color getColorWithOpacity(Color color, double opacity) {
     if (isWeb || isDesktop) {
       // For web and desktop, use standard opacity
-      return color.withOpacity(opacity);
+      return color.withValues(alpha: opacity);
     } else if (isIOS) {
       // For iOS, use slightly reduced opacity for better performance
-      return color.withOpacity(opacity * 0.9);
+      return color.withValues(alpha: opacity * 0.9);
     } else {
       // For Android, use standard opacity
-      return color.withOpacity(opacity);
+      return color.withValues(alpha: opacity);
     }
   }
 

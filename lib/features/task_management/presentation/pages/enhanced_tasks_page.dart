@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/responsive_utils.dart';
 import '../../../../core/utils/platform_utils.dart';
 import '../../../../core/utils/performance_utils.dart';
-import '../bloc/task_bloc.dart';
+import '../cubit/task_cubit.dart';
+import '../cubit/task_state.dart';
 import '../../domain/entities/task.dart';
 import 'create_task_page.dart';
 import 'enhanced_task_detail_page.dart';
-import '../../../profile/presentation/pages/enhanced_profile_page.dart';
+import '../../../../core/error/error_handler.dart';
 
 class EnhancedTasksPage extends StatefulWidget {
   const EnhancedTasksPage({super.key});
@@ -25,9 +25,7 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
     with TickerProviderStateMixin {
   late TabController _tabController;
   late AnimationController _fabAnimationController;
-  late Animation<double> _fabAnimation;
   String _selectedFilter = 'To Do';
-  int _currentIndex = 1;
   final GlobalKey<RefreshIndicatorState> _refreshIndicatorKey =
       GlobalKey<RefreshIndicatorState>();
 
@@ -38,9 +36,6 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
     _fabAnimationController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
-    );
-    _fabAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _fabAnimationController, curve: Curves.easeInOut),
     );
 
     _tabController.addListener(() {
@@ -58,12 +53,11 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
               break;
           }
         });
-        _fabAnimationController.forward();
       }
     });
 
     // Load tasks for today and upcoming days
-    context.read<TaskBloc>().add(LoadTasks(DateTime.now()));
+    context.read<TaskCubit>().loadTasks(DateTime.now());
     _fabAnimationController.forward();
   }
 
@@ -76,7 +70,7 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
 
   Future<void> _onRefresh() async {
     PlatformUtils.provideFeedback(HapticFeedbackType.light);
-    context.read<TaskBloc>().add(LoadTasks(DateTime.now()));
+    context.read<TaskCubit>().loadTasks(DateTime.now());
     await Future.delayed(const Duration(milliseconds: 500));
   }
 
@@ -86,7 +80,9 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
         return tasks.where((task) => !task.isCompleted).toList();
       case 'In Progress':
         // For demo purposes, we'll consider high priority incomplete tasks as "In Progress"
-        return tasks.where((task) => !task.isCompleted && task.priority == 'high').toList();
+        return tasks
+            .where((task) => !task.isCompleted && task.priority == 'high')
+            .toList();
       case 'Completed':
         return tasks.where((task) => task.isCompleted).toList();
       default:
@@ -143,34 +139,36 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
     return Scaffold(
       backgroundColor: AppTheme.backgroundColor,
       appBar: _buildAppBar(),
-      body: Column(
-        children: [
-          _buildTabBar(),
-          Expanded(
-            child: RefreshIndicator(
-              key: _refreshIndicatorKey,
-              onRefresh: _onRefresh,
-              color: AppTheme.primaryColor,
-              backgroundColor: Colors.white,
-              child: BlocBuilder<TaskBloc, TaskState>(
-                builder: (context, state) {
-                  if (state is TasksLoading) {
-                    return _buildLoadingState();
-                  } else if (state is TasksLoaded) {
-                    final filteredTasks = _filterTasks(state.tasks);
-                    if (filteredTasks.isEmpty) {
-                      return _buildEmptyState();
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildTabBar(),
+            Expanded(
+              child: RefreshIndicator(
+                key: _refreshIndicatorKey,
+                onRefresh: _onRefresh,
+                color: AppTheme.primaryColor,
+                backgroundColor: Colors.white,
+                child: BlocBuilder<TaskCubit, TaskState>(
+                  builder: (context, state) {
+                    if (state is TasksLoading) {
+                      return _buildLoadingState();
+                    } else if (state is TasksLoaded) {
+                      final filteredTasks = _filterTasks(state.tasks);
+                      if (filteredTasks.isEmpty) {
+                        return _buildEmptyState();
+                      }
+                      return _buildTasksList(filteredTasks);
+                    } else if (state is TasksError) {
+                      return _buildErrorState(state.message);
                     }
-                    return _buildTasksList(filteredTasks);
-                  } else if (state is TasksError) {
-                    return _buildErrorState(state.message);
-                  }
-                  return _buildEmptyState();
-                },
+                    return _buildEmptyState();
+                  },
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       floatingActionButton: null,
     );
@@ -184,7 +182,7 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
       automaticallyImplyLeading: false,
       leading: IconButton(
         icon: Icon(
-          Icons.arrow_back, 
+          Icons.arrow_back,
           color: AppTheme.primaryTextColor,
           size: ResponsiveUtils.getResponsiveIconSize(context, 24),
         ),
@@ -203,7 +201,7 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
       actions: [
         IconButton(
           icon: Icon(
-            Icons.menu, 
+            Icons.menu,
             color: AppTheme.primaryTextColor,
             size: ResponsiveUtils.getResponsiveIconSize(context, 24),
           ),
@@ -218,30 +216,38 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
   }
 
   Widget _buildTabBar() {
-    final borderRadius = ResponsiveUtils.getResponsiveBorderRadiusValue(context, 25);
+    final borderRadius =
+        ResponsiveUtils.getResponsiveBorderRadiusValue(context, 26);
     return Container(
       margin: ResponsiveUtils.getResponsiveMargin(context),
       child: Row(
         children: [
           Expanded(
             child: Container(
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: const Color(0xFFF7F9FB),
                 borderRadius: BorderRadius.circular(borderRadius),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: ResponsiveUtils.getResponsiveElevation(context, 10),
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius:
+                        ResponsiveUtils.getResponsiveElevation(context, 8),
                     offset: const Offset(0, 2),
                   ),
                 ],
               ),
               child: TabBar(
                 controller: _tabController,
+                isScrollable: true,
                 indicator: BoxDecoration(
-                  borderRadius: BorderRadius.circular(borderRadius),
+                  borderRadius: BorderRadius.circular(borderRadius - 4),
                   color: AppTheme.primaryColor,
                 ),
+                indicatorSize: TabBarIndicatorSize.tab,
+                labelPadding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                indicatorPadding: EdgeInsets.zero,
                 labelColor: Colors.white,
                 unselectedLabelColor: AppTheme.secondaryTextColor,
                 labelStyle: GoogleFonts.poppins(
@@ -252,33 +258,37 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                   fontSize: ResponsiveUtils.getResponsiveFontSize(context, 14),
                   fontWeight: FontWeight.w500,
                 ),
-                tabs: ResponsiveUtils.isMobile(context) 
-                  ? const [
-                      Tab(text: 'To Do'),
-                      Tab(text: 'Progress'),
-                      Tab(text: 'Done'),
-                    ]
-                  : const [
-                      Tab(text: 'To Do'),
-                      Tab(text: 'In Progress'),
-                      Tab(text: 'Completed'),
-                    ],
+                tabs: ResponsiveUtils.isMobile(context)
+                    ? const [
+                        Tab(text: 'To Do'),
+                        Tab(text: 'Progress'),
+                        Tab(text: 'Done'),
+                      ]
+                    : const [
+                        Tab(text: 'To Do'),
+                        Tab(text: 'In Progress'),
+                        Tab(text: 'Completed'),
+                      ],
               ),
             ),
           ),
           const SizedBox(width: 16),
           GestureDetector(
-            onTap: _navigateToCreateTask,
+            onTap: _showNewTaskOptions,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF2CC7A6), Color(0xFF20BFA5)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: BorderRadius.circular(borderRadius),
                 boxShadow: [
                   BoxShadow(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+                    color: const Color(0xFF2CC7A6).withValues(alpha: 0.35),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
                 ],
               ),
@@ -294,7 +304,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                   Text(
                     'New Task',
                     style: GoogleFonts.poppins(
-                      fontSize: ResponsiveUtils.getResponsiveFontSize(context, 14),
+                      fontSize:
+                          ResponsiveUtils.getResponsiveFontSize(context, 14),
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
@@ -319,58 +330,65 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
   Widget _buildEmptyState() {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      child: Container(
-        height: MediaQuery.of(context).size.height * 0.6,
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.task_outlined,
-                size: 60,
-                color: AppTheme.primaryColor.withValues(alpha: 0.6),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'No ${_selectedFilter.toLowerCase()} tasks',
-              style: GoogleFonts.poppins(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.primaryTextColor,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Pull down to refresh or add a new task',
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: AppTheme.secondaryTextColor,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-            ElevatedButton.icon(
-              onPressed: () => _navigateToCreateTask(),
-              icon: const Icon(Icons.add),
-              label: const Text('Add New Task'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(25),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: MediaQuery.of(context).size.height * 0.4,
+          ),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 110,
+                  height: 110,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.task_outlined,
+                    size: 56,
+                    color: AppTheme.primaryColor.withValues(alpha: 0.6),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 20),
+                Text(
+                  'No ${_selectedFilter.toLowerCase()} tasks',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primaryTextColor,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Pull down to refresh or add a new task',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    color: AppTheme.secondaryTextColor,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  onPressed: () => _navigateToCreateTask(),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add New Task'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -379,58 +397,66 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
   Widget _buildErrorState(String message) {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      child: Container(
-        height: MediaQuery.of(context).size.height * 0.6,
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(
-                color: PlatformUtils.getColorWithOpacity(AppTheme.errorColor, 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.error_outline,
-                size: 60,
-                color: AppTheme.errorColor.withValues(alpha: 0.6),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Something went wrong',
-              style: GoogleFonts.poppins(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.primaryTextColor,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: AppTheme.secondaryTextColor,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-            ElevatedButton.icon(
-              onPressed: () => _onRefresh(),
-              icon: const Icon(Icons.refresh),
-              label: const Text('Try Again'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(25),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: MediaQuery.of(context).size.height * 0.4,
+          ),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 110,
+                  height: 110,
+                  decoration: BoxDecoration(
+                    color: PlatformUtils.getColorWithOpacity(
+                        AppTheme.errorColor, 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.error_outline,
+                    size: 56,
+                    color: AppTheme.errorColor.withValues(alpha: 0.6),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 20),
+                Text(
+                  'Something went wrong',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primaryTextColor,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    color: AppTheme.secondaryTextColor,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  onPressed: () => _onRefresh(),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Try Again'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -451,7 +477,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
       ..sort((a, b) => DateTime.parse(a).compareTo(DateTime.parse(b)));
 
     // Use responsive layout for larger screens
-    if (ResponsiveUtils.isTablet(context) || ResponsiveUtils.isDesktop(context)) {
+    if (ResponsiveUtils.isTablet(context) ||
+        ResponsiveUtils.isDesktop(context)) {
       return _buildResponsiveTaskGrid(sortedKeys, groupedTasks);
     }
 
@@ -462,14 +489,15 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
       itemBuilder: (context, index) {
         final dateKey = sortedKeys[index];
         final tasksForDate = groupedTasks[dateKey]!;
-        
+
         return PerformanceUtils.optimizedRepaintBoundary(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildDateHeader(DateTime.parse(dateKey)),
-              ...tasksForDate.map((task) => _buildTaskCard(task)).toList(),
-              SizedBox(height: ResponsiveUtils.getResponsiveSpacing(context, 16)),
+              ...tasksForDate.map((task) => _buildTaskCard(task)),
+              SizedBox(
+                  height: ResponsiveUtils.getResponsiveSpacing(context, 16)),
             ],
           ),
         );
@@ -477,9 +505,10 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
     );
   }
 
-  Widget _buildResponsiveTaskGrid(List<String> sortedKeys, Map<String, List<Task>> groupedTasks) {
+  Widget _buildResponsiveTaskGrid(
+      List<String> sortedKeys, Map<String, List<Task>> groupedTasks) {
     final columns = ResponsiveUtils.getResponsiveGridColumns(context);
-    
+
     return PerformanceUtils.optimizedGridView(
       padding: ResponsiveUtils.getResponsivePadding(context),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -492,7 +521,7 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
       itemBuilder: (context, index) {
         final dateKey = sortedKeys[index];
         final tasksForDate = groupedTasks[dateKey]!;
-        
+
         return PerformanceUtils.optimizedRepaintBoundary(
           child: Card(
             elevation: ResponsiveUtils.getResponsiveElevation(context, 4),
@@ -509,7 +538,9 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                   _buildDateHeader(DateTime.parse(dateKey)),
                   Expanded(
                     child: ListView(
-                      children: tasksForDate.map((task) => _buildCompactTaskCard(task)).toList(),
+                      children: tasksForDate
+                          .map((task) => _buildCompactTaskCard(task))
+                          .toList(),
                     ),
                   ),
                 ],
@@ -524,7 +555,7 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
   Widget _buildDateHeader(DateTime date) {
     final isToday = _isToday(date);
     final isTomorrow = _isTomorrow(date);
-    
+
     String dateText;
     if (isToday) {
       dateText = 'Today, ${_formatDate(date)}';
@@ -554,7 +585,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
   Widget _buildTaskCard(Task task) {
     final priorityColor = _getPriorityColor(task.priority);
     final categoryIcon = _getCategoryIcon(task.category);
-    final borderRadius = ResponsiveUtils.getResponsiveBorderRadiusValue(context, 16);
+    final borderRadius =
+        ResponsiveUtils.getResponsiveBorderRadiusValue(context, 16);
 
     return Container(
       margin: EdgeInsets.only(
@@ -607,7 +639,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: PlatformUtils.getColorWithOpacity(priorityColor, 0.1),
+                    color:
+                        PlatformUtils.getColorWithOpacity(priorityColor, 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -621,7 +654,9 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             '${task.startTime} - ${task.endTime}',
@@ -631,7 +666,6 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                               color: AppTheme.secondaryTextColor,
                             ),
                           ),
-                          const Spacer(),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
@@ -648,6 +682,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                                 fontWeight: FontWeight.w500,
                                 color: priorityColor,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -697,7 +733,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                           border: Border.all(
                             color: task.isCompleted
                                 ? AppTheme.primaryColor
-                                : AppTheme.secondaryTextColor.withValues(alpha: 0.3),
+                                : AppTheme.secondaryTextColor
+                                    .withValues(alpha: 0.3),
                             width: 2,
                           ),
                           borderRadius: BorderRadius.circular(12),
@@ -713,7 +750,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                     ),
                     const SizedBox(height: 8),
                     GestureDetector(
-                      onTap: () => _showDeleteConfirmation(task).then((confirmed) {
+                      onTap: () =>
+                          _showDeleteConfirmation(task).then((confirmed) {
                         if (confirmed == true) {
                           _deleteTask(task);
                         }
@@ -745,7 +783,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
   Widget _buildCompactTaskCard(Task task) {
     final priorityColor = _getPriorityColor(task.priority);
     final categoryIcon = _getCategoryIcon(task.category);
-    final borderRadius = ResponsiveUtils.getResponsiveBorderRadiusValue(context, 12);
+    final borderRadius =
+        ResponsiveUtils.getResponsiveBorderRadiusValue(context, 12);
 
     return Container(
       margin: EdgeInsets.only(
@@ -754,7 +793,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
       child: GestureDetector(
         onTap: () => _navigateToTaskDetail(task),
         child: Container(
-          padding: EdgeInsets.all(ResponsiveUtils.getResponsiveSpacing(context, 12)),
+          padding:
+              EdgeInsets.all(ResponsiveUtils.getResponsiveSpacing(context, 12)),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(borderRadius),
@@ -779,7 +819,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                     width: ResponsiveUtils.getResponsiveIconSize(context, 32),
                     height: ResponsiveUtils.getResponsiveIconSize(context, 32),
                     decoration: BoxDecoration(
-                      color: PlatformUtils.getColorWithOpacity(priorityColor, 0.1),
+                      color:
+                          PlatformUtils.getColorWithOpacity(priorityColor, 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -793,7 +834,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                     onTap: () => _toggleTaskCompletion(task),
                     child: Container(
                       width: ResponsiveUtils.getResponsiveIconSize(context, 24),
-                      height: ResponsiveUtils.getResponsiveIconSize(context, 24),
+                      height:
+                          ResponsiveUtils.getResponsiveIconSize(context, 24),
                       decoration: BoxDecoration(
                         color: task.isCompleted
                             ? AppTheme.primaryColor
@@ -801,7 +843,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                         border: Border.all(
                           color: task.isCompleted
                               ? AppTheme.primaryColor
-                              : AppTheme.secondaryTextColor.withValues(alpha: 0.3),
+                              : AppTheme.secondaryTextColor
+                                  .withValues(alpha: 0.3),
                           width: 2,
                         ),
                         borderRadius: BorderRadius.circular(6),
@@ -809,13 +852,15 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                       child: Icon(
                         task.isCompleted ? Icons.check : null,
                         color: Colors.white,
-                        size: ResponsiveUtils.getResponsiveIconSize(context, 14),
+                        size:
+                            ResponsiveUtils.getResponsiveIconSize(context, 14),
                       ),
                     ),
                   ),
                 ],
               ),
-              SizedBox(height: ResponsiveUtils.getResponsiveSpacing(context, 8)),
+              SizedBox(
+                  height: ResponsiveUtils.getResponsiveSpacing(context, 8)),
               Text(
                 task.title,
                 style: GoogleFonts.poppins(
@@ -829,7 +874,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              SizedBox(height: ResponsiveUtils.getResponsiveSpacing(context, 4)),
+              SizedBox(
+                  height: ResponsiveUtils.getResponsiveSpacing(context, 4)),
               Text(
                 '${task.startTime} - ${task.endTime}',
                 style: GoogleFonts.poppins(
@@ -845,21 +891,6 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
     );
   }
 
-  Widget _buildFloatingActionButton() {
-    return ScaleTransition(
-      scale: _fabAnimation,
-      child: FloatingActionButton(
-        onPressed: _navigateToCreateTask,
-        backgroundColor: AppTheme.primaryColor,
-        foregroundColor: Colors.white,
-        elevation: 8,
-        child: const Icon(Icons.add, size: 28),
-      ),
-    );
-  }
-
-
-
   // Helper methods
   String _formatDateKey(DateTime date) {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -867,24 +898,44 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
 
   String _formatDate(DateTime date) {
     const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
     ];
     const weekdays = [
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
     ];
-    
+
     return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
   }
 
   bool _isToday(DateTime date) {
     final now = DateTime.now();
-    return date.year == now.year && date.month == now.month && date.day == now.day;
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
   }
 
   bool _isTomorrow(DateTime date) {
     final tomorrow = DateTime.now().add(const Duration(days: 1));
-    return date.year == tomorrow.year && date.month == tomorrow.month && date.day == tomorrow.day;
+    return date.year == tomorrow.year &&
+        date.month == tomorrow.month &&
+        date.day == tomorrow.day;
   }
 
   // Action methods
@@ -895,7 +946,8 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
         builder: (context) => CreateTaskPage(selectedDate: DateTime.now()),
       ),
     ).then((_) {
-      context.read<TaskBloc>().add(LoadTasks(DateTime.now()));
+      if (!mounted) return;
+      context.read<TaskCubit>().loadTasks(DateTime.now());
     });
   }
 
@@ -910,13 +962,13 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
 
   void _toggleTaskCompletion(Task task) {
     HapticFeedback.lightImpact();
-    context.read<TaskBloc>().add(ToggleTaskCompletion(task.id));
+    context.read<TaskCubit>().toggleTaskCompletion(task.id);
   }
 
   void _deleteTask(Task task) {
     HapticFeedback.mediumImpact();
-    context.read<TaskBloc>().add(DeleteTask(task.id));
-    
+    context.read<TaskCubit>().deleteTask(task.id);
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -932,7 +984,7 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
           label: 'Undo',
           textColor: Colors.white,
           onPressed: () {
-            context.read<TaskBloc>().add(AddTask(task));
+            context.read<TaskCubit>().addTask(task);
           },
         ),
       ),
@@ -954,40 +1006,61 @@ class _EnhancedTasksPageState extends State<EnhancedTasksPage>
     );
   }
 
-  void _showFilterBottomSheet() {
+  // (Removed unused helper methods to keep analyzer clean)
+
+  void _showNewTaskOptions() {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Filter Options',
-                style: GoogleFonts.poppins(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.primaryTextColor,
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.add_task, color: AppTheme.primaryColor),
+                  title: Text('Create Task', style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _navigateToCreateTask();
+                  },
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Coming soon...',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  color: AppTheme.secondaryTextColor,
+                ListTile(
+                  leading: const Icon(Icons.flash_on, color: AppTheme.primaryColor),
+                  title: Text('Add Plain Task', style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                  subtitle: Text('Quick demo task for today'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _addPlainTask();
+                  },
                 ),
-              ),
-              const SizedBox(height: 24),
-            ],
+              ],
+            ),
           ),
         );
       },
     );
+  }
+
+  void _addPlainTask() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final task = Task(
+      id: 'plain_${DateTime.now().microsecondsSinceEpoch}',
+      title: 'Programming',
+      description: 'Create a unique emotional story that inspires.',
+      date: today,
+      startTime: '10:30 AM',
+      endTime: '11:30 AM',
+      isCompleted: false,
+      priority: 'medium',
+      category: 'Programming',
+    );
+    context.read<TaskCubit>().addTask(task);
+    ErrorHandler.showSuccess(context, 'Plain task added');
   }
 }

@@ -5,9 +5,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'dart:math' as math;
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/responsive_utils.dart';
-import '../bloc/task_bloc.dart';
+
 import '../../domain/entities/task.dart';
 import 'create_task_page.dart';
+import '../cubit/task_cubit.dart';
 
 class EnhancedTaskDetailPage extends StatefulWidget {
   final Task task;
@@ -882,7 +883,7 @@ class _EnhancedTaskDetailPageState extends State<EnhancedTaskDetailPage>
 
   void _toggleTaskCompletion() {
     HapticFeedback.mediumImpact();
-    context.read<TaskBloc>().add(ToggleTaskCompletion(_currentTask.id));
+    context.read<TaskCubit>().toggleTaskCompletion(_currentTask.id);
     
     setState(() {
       _currentTask = _currentTask.copyWith(isCompleted: !_currentTask.isCompleted);
@@ -991,7 +992,7 @@ class _EnhancedTaskDetailPageState extends State<EnhancedTaskDetailPage>
             ),
             ElevatedButton(
               onPressed: () {
-                context.read<TaskBloc>().add(DeleteTask(_currentTask.id));
+                context.read<TaskCubit>().deleteTask(_currentTask.id);
                 Navigator.of(context).pop();
                 Navigator.of(context).pop();
                 

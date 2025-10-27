@@ -3,9 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../bloc/auth_bloc.dart';
-import '../bloc/auth_event.dart';
-import '../bloc/auth_state.dart';
+import '../cubit/auth_cubit.dart';
+import '../cubit/auth_state.dart';
 import '../../domain/entities/auth_method.dart';
 import '../../../education/presentation/pages/education_level_page.dart';
 
@@ -27,7 +26,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AuthBloc, AuthState>(
+    return BlocListener<AuthCubit, AuthState>(
       listener: (context, state) {
         if (state is Authenticated) {
           Navigator.of(context).pushReplacement(
@@ -69,7 +68,7 @@ class _LoginPageState extends State<LoginPage> {
                         borderRadius: BorderRadius.circular(28),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.grey.withOpacity(0.1),
+                            color: Colors.grey.withValues(alpha: 0.1),
                             spreadRadius: 1,
                             blurRadius: 10,
                             offset: const Offset(0, 2),
@@ -232,21 +231,20 @@ class _LoginPageState extends State<LoginPage> {
                           if (_emailController.text.isNotEmpty) {
                             // Hide keyboard to prevent overflow
                             FocusScope.of(context).unfocus();
-                            context.read<AuthBloc>().add(
-                                  SignInWithEmail(_emailController.text),
-                                );
+                            context.read<AuthCubit>().signInWithEmail(_emailController.text);
                           }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.primaryColor,
                           foregroundColor: Colors.white,
                           elevation: 2,
-                          shadowColor: AppTheme.primaryColor.withOpacity(0.3),
+                          shadowColor:
+                              AppTheme.primaryColor.withValues(alpha: 0.3),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: BlocBuilder<AuthBloc, AuthState>(
+                        child: BlocBuilder<AuthCubit, AuthState>(
                           builder: (context, state) {
                             if (state is AuthLoading) {
                               return const SizedBox(
@@ -289,9 +287,9 @@ class _LoginPageState extends State<LoginPage> {
     return OutlinedButton(
       onPressed: () {
         if (method == AuthMethod.google) {
-          context.read<AuthBloc>().add(SignInWithGoogle());
+          context.read<AuthCubit>().signInWithGoogle();
         } else if (method == AuthMethod.apple) {
-          context.read<AuthBloc>().add(SignInWithApple());
+          context.read<AuthCubit>().signInWithApple();
         }
       },
       style: OutlinedButton.styleFrom(
